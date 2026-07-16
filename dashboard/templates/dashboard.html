@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Financial Research Dashboard{% if ticker %} — {{ ticker }}{% endif %}</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+
+<!-- ── Header ──────────────────────────────────────────────────────────────── -->
+<header>
+  <div class="header-left">
+    <span class="logo">📈</span>
+    <div>
+      <h1>Financial Research Agent</h1>
+      <span class="subtitle">LangGraph · Groq LLaMA 3.3 70B · FinBERT · FAISS · NSE/BSE + Global</span>
+    </div>
+  </div>
+  <nav class="ticker-nav">
+    <span class="nav-label">Quick (India):</span>
+    <button class="quick-btn" onclick="quickAnalyze('RELIANCE')">RELIANCE</button>
+    <button class="quick-btn" onclick="quickAnalyze('TCS')">TCS</button>
+    <button class="quick-btn" onclick="quickAnalyze('HDFCBANK')">HDFCBANK</button>
+    <button class="quick-btn" onclick="quickAnalyze('INFY')">INFY</button>
+    <button class="quick-btn" onclick="quickAnalyze('WIPRO')">WIPRO</button>
+    <button class="quick-btn" onclick="quickAnalyze('ICICIBANK')">ICICIBANK</button>
+  </nav>
+</header>
+
+<!-- ── Research Input Section ─────────────────────────────────────────────── -->
+<section class="research-box">
+  <div class="research-inner">
+    <div class="research-title">
+      <span>🔍</span>
+      <div>
+        <h2>Analyze Any Company</h2>
+        <p>Enter a stock ticker — all 7 agents run automatically and generate a downloadable PDF report</p>
+      </div>
+    </div>
+
+    <div class="research-form">
+      <div class="input-group">
+        <label for="tickerInput">Stock Ticker</label>
+        <input id="tickerInput" type="text"
+          placeholder="e.g. RELIANCE, TCS, INFY, AAPL"
+          maxlength="15" autocomplete="off"
+          value="{{ ticker if ticker else '' }}"
+          onkeydown="if(event.key==='Enter') runAnalysis()" />
+      </div>
+
+      <div class="input-group">
+        <label for="periodSelect">History Period</label>
+        <select id="periodSelect">
+          <option value="1mo">1 Month</option>
+          <option value="3mo" selected>3 Months</option>
+          <option value="6mo">6 Months</option>
+          <option value="1y">1 Year</option>
+          <option value="2y">2 Years</option>
+        </select>
+      </div>
+
+      <div class="input-group toggle-group">
+        <label>Annual Report RAG</label>
+        <label class="toggle">
+          <input type="checkbox" id="secToggle" />
+          <span class="slider"></span>
+        </label>
+        <span class="toggle-hint" id="secHint">Off (faster)</span>
+      </div>
+
+      <div class="input-group toggle-group">
+        <label>Indian Macro Data</label>
+        <label class="toggle">
+          <input type="checkbox" id="macroToggle" checked />
+          <span class="slider"></span>
+        </label>
+        <span class="toggle-hint">On</span>
+      </div>
+
+      <button class="run-btn" id="runBtn" onclick="runAnalysis()">
+        <span id="runBtnText">▶ Run Analysis</span>
+      </button>
+    </div>
+
+    <!-- Progress -->
+    <div id="progressWrap" style="display:none">
+      <div class="progress-track">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div class="progress-steps">
+        <span class="step" id="step1">⏳ Fetching market data</span>
+        <span class="step" id="step2">⏳ Sentiment analysis</span>
+        <span class="step" id="step3">⏳ Annual report RAG</span>
+        <span class="step" id="step4">⏳ Anomaly detection</span>
+        <span class="step" id="step5">⏳ Generating analyst note</span>
+        <span class="step" id="step6">⏳ Writing PDF report</span>
+      </div>
+    </div>
+
+    <div id="errorMsg" class="error-msg" style="display:none"></div>
+  </div>
+</section>
+
+<!-- ── Mode Tabs ────────────────────────────────────────────────────────────── -->
+<div class="mode-tabs">
+  <button class="mode-tab active" id="tabSingle" onclick="switchMode('single')">🔍 Single Stock Analysis</button>
+  <button class="mode-tab" id="tabPortfolio" onclick="switchMode('portfolio')">📁 Upload Portfolio (CSV/Excel)</button>
+</div>
+
+<!-- ── Portfolio Upload Section ─────────────────────────────────────────────── -->
+<section class="research-box portfolio-box" id="portfolioSection" style="display:none">
+  <div class="research-inner">
+    <div class="research-title">
+      <span>📁</span>
+      <div>
+        <h2>Analyze Your Portfolio</h2>
+        <p>Upload your broker holdings export (CSV or Excel — Zerodha, Groww, Upstox format all supported) and every stock gets scored through the 100-point rulebook automatically</p>
+      </div>
+    </div>
+
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+      <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display:none"
+             onchange="handleFileSelect(event)" />
+      <div class="upload-icon">📤</div>
+      <div class="upload-text" id="uploadText">
+        <strong>Click to browse</strong> or drag &amp; drop your holdings file here
+      </div>
+      <div class="upload-hint">Supports .csv, .xlsx, .xls — expects columns like Instrument, Qty., Avg. cost</div>
+      <div class="upload-filename" id="uploadFilename" style="display:none"></div>
+    </div>
+
+    <div class="research-form" style="margin-top:1.2rem">
+      <div class="input-group">
+        <label for="portfolioPeriod">History Period</label>
+        <select id="portfolioPeriod">
+          <option value="3mo">3 Months</option>
+          <option value="6mo" selected>6 Months</option>
+          <option value="1y">1 Year</option>
+        </select>
+      </div>
+
+      <div class="input-group toggle-group">
+        <label>Indian Macro Data</label>
+        <label class="toggle">
+          <input type="checkbox" id="portfolioMacroToggle" checked />
+          <span class="slider"></span>
+        </label>
+        <span class="toggle-hint">On</span>
+      </div>
+
+      <button class="run-btn" id="portfolioRunBtn" onclick="runPortfolioAnalysis()" disabled>
+        <span id="portfolioRunBtnText">▶ Analyze Portfolio</span>
+      </button>
+    </div>
+
+    <div id="portfolioProgressWrap" style="display:none">
+      <div class="progress-track">
+        <div class="progress-bar" id="portfolioProgressBar"></div>
+      </div>
+      <div class="progress-steps">
+        <span class="step active" id="pstepMsg">🔄 Scoring every holding through the 100-point rulebook — this runs all stocks concurrently…</span>
+      </div>
+    </div>
+
+    <div id="portfolioErrorMsg" class="error-msg" style="display:none"></div>
+  </div>
+</section>
+
+<!-- ── Portfolio Results ────────────────────────────────────────────────────── -->
+<div class="hero-bar" id="portfolioHeroBar" style="display:none">
+  <div class="hero-ticker">📁 Portfolio Summary</div>
+  <div id="pf-invested" class="hero-stat"></div>
+  <div id="pf-current" class="hero-stat"></div>
+  <div id="pf-pnl" class="hero-stat"></div>
+  <div class="hero-spacer"></div>
+  <a id="portfolioDownloadBtn" class="download-btn" href="#" download style="display:none">
+    ⬇ Download Portfolio PDF
+  </a>
+</div>
+
+<main id="portfolioMain" style="display:none">
+  <section class="panel panel-wide">
+    <h2>&#x25A0; Portfolio Breakdown — Recommendation Distribution</h2>
+    <div class="pf-badge-row" id="pfBadgeRow"></div>
+  </section>
+
+  <section class="panel panel-wide">
+    <h2>&#x25A0; Per-Holding Scorecard &amp; Action</h2>
+    <div class="table-wrap">
+      <table class="pf-table" id="pfTable">
+        <thead>
+          <tr>
+            <th>Stock</th><th>Qty</th><th>Avg Cost</th><th>LTP</th><th>P&amp;L</th>
+            <th>Score</th><th>Recommendation</th><th>Action</th><th>Key Risks</th>
+          </tr>
+        </thead>
+        <tbody id="pfTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div id="portfolioEmptyState" class="empty-state" style="display:none">
+  <div class="empty-icon">📁</div>
+  <h3>No portfolio uploaded yet</h3>
+  <p>Upload your broker holdings export above (CSV or Excel).<br/>
+     Every stock is scored concurrently through the 100-point rulebook — hard veto checks, entry eligibility,
+     and a plain-English action for each position based on your actual P&amp;L.</p>
+</div>
+
+<!-- ── Hero bar ─────────────────────────────────────────────────────────────── -->
+<div class="hero-bar" id="heroBar" style="display:none">
+  <div id="hero-ticker" class="hero-ticker"></div>
+  <div id="hero-price"  class="hero-stat"></div>
+  <div id="hero-cap"    class="hero-stat"></div>
+  <div id="hero-pe"     class="hero-stat"></div>
+  <div id="hero-sent"   class="hero-stat"></div>
+  <div class="hero-spacer"></div>
+  <a id="downloadBtn" class="download-btn" href="#" download style="display:none">
+    ⬇ Download PDF Report
+  </a>
+  <div id="hero-generated" class="hero-generated"></div>
+</div>
+
+<!-- ── Dashboard panels ─────────────────────────────────────────────────────── -->
+<main id="dashMain" style="display:none">
+
+  <section class="panel panel-wide">
+    <h2>&#x25A0; Panel 1 — Price Trend</h2>
+    <canvas id="priceChart"></canvas>
+  </section>
+
+  <section class="panel">
+    <h2>&#x25A0; Panel 2 — News Sentiment (FinBERT)</h2>
+    <canvas id="sentChart"></canvas>
+  </section>
+
+  <section class="panel">
+    <h2>&#x25A0; Panel 3 — Anomaly Detection (Scipy Z-score)</h2>
+    <div class="table-wrap">
+      <table id="anomalyTable">
+        <thead>
+          <tr><th>Date</th><th>Event Type</th><th>Z-Score</th><th>Value</th></tr>
+        </thead>
+        <tbody id="anomalyBody"></tbody>
+      </table>
+      <div id="anomalyEmpty" class="empty-msg" style="display:none">
+        ✅ No statistical anomalies detected above threshold.
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>&#x25A0; Panel 4 — Fundamental Scorecard (yfinance)</h2>
+    <canvas id="fundChart"></canvas>
+  </section>
+
+  <section class="panel panel-wide">
+    <h2>&#x25A0; Panel 5 — LLM Analyst Note (Groq · LLaMA 3.3 70B)</h2>
+    <div id="analystNote" class="analyst-grid"></div>
+  </section>
+
+  <section class="panel panel-wide">
+    <h2>&#x25A0; Panel 6 — Indian Market Macro &amp; Annual Report Summary (RAG)</h2>
+    <div id="macroSec" class="macro-grid"></div>
+  </section>
+
+  <section class="panel panel-wide" id="scorecardPanel" style="display:none">
+    <h2>&#x25A0; Panel 7 — 100-Point Rulebook Scorecard (Indian Equity)</h2>
+    <div id="scorecardContent"></div>
+  </section>
+
+</main>
+
+<!-- ── Empty state ──────────────────────────────────────────────────────────── -->
+<div id="emptyState" class="empty-state">
+  <div class="empty-icon">📊</div>
+  <h3>No analysis yet</h3>
+  <p>Enter a stock ticker above and click <strong>Run Analysis</strong>.<br/>
+     All 7 agents run automatically and a PDF report is generated for download.</p>
+  <div class="empty-examples">
+    <span>Try:</span>
+    <button onclick="quickAnalyze('RELIANCE')">Reliance</button>
+    <button onclick="quickAnalyze('TCS')">TCS</button>
+    <button onclick="quickAnalyze('HDFCBANK')">HDFC Bank</button>
+    <button onclick="quickAnalyze('INFY')">Infosys</button>
+    <button onclick="quickAnalyze('ICICIBANK')">ICICI Bank</button>
+    <button onclick="quickAnalyze('WIPRO')">Wipro</button>
+  </div>
+</div>
+
+<footer>
+  Financial Research Agent v2.0 &nbsp;·&nbsp; Python 3.14 &nbsp;·&nbsp;
+  <a href="/docs" target="_blank">API Docs</a> &nbsp;·&nbsp;
+  <a href="/mlflow" target="_blank">MLflow</a> &nbsp;·&nbsp;
+  All tools free-tier / open-source
+</footer>
+
+<script>
+// ── Chart instances ─────────────────────────────────────────────────────────
+let priceChartInst = null;
+let sentChartInst  = null;
+let fundChartInst  = null;
+
+// ── SEC toggle hint ─────────────────────────────────────────────────────────
+document.getElementById("secToggle").addEventListener("change", function() {
+  document.getElementById("secHint").textContent = this.checked ? "On (slower)" : "Off (faster)";
+});
+
+// ── Quick analyze ────────────────────────────────────────────────────────────
+function quickAnalyze(ticker) {
+  switchMode("single");
+  document.getElementById("tickerInput").value = ticker;
+  runAnalysis();
+}
+
+// ── Mode switching (Single Stock vs Portfolio) ───────────────────────────────
+function switchMode(mode) {
+  var singleTab     = document.getElementById("tabSingle");
+  var portfolioTab  = document.getElementById("tabPortfolio");
+  var portfolioBox  = document.getElementById("portfolioSection");
+  var singleResults = [document.getElementById("heroBar"), document.getElementById("dashMain")];
+  var portfolioResults = [document.getElementById("portfolioHeroBar"), document.getElementById("portfolioMain")];
+
+  if (mode === "portfolio") {
+    singleTab.classList.remove("active");
+    portfolioTab.classList.add("active");
+    portfolioBox.style.display = "block";
+    document.querySelector(".research-box:not(.portfolio-box)").style.display = "none";
+    document.getElementById("emptyState").style.display = "none";
+
+    var hasPfResults = document.getElementById("pfTableBody").children.length > 0;
+    document.getElementById("portfolioEmptyState").style.display = hasPfResults ? "none" : "flex";
+    portfolioResults.forEach(function(el) { el.style.display = hasPfResults ? (el.id === "portfolioMain" ? "grid" : "flex") : "none"; });
+  } else {
+    portfolioTab.classList.remove("active");
+    singleTab.classList.add("active");
+    portfolioBox.style.display = "none";
+    document.querySelector(".research-box:not(.portfolio-box)").style.display = "block";
+    document.getElementById("portfolioEmptyState").style.display = "none";
+
+    var hasSingleResults = document.getElementById("dashMain").dataset.loaded === "true";
+    document.getElementById("emptyState").style.display = hasSingleResults ? "none" : "flex";
+  }
+}
+
+// ── Portfolio file upload — drag & drop + click-to-browse ────────────────────
+var selectedFile = null;
+
+var uploadZone = document.getElementById("uploadZone");
+uploadZone.addEventListener("dragover", function(e) {
+  e.preventDefault();
+  uploadZone.classList.add("dragover");
+});
+uploadZone.addEventListener("dragleave", function() {
+  uploadZone.classList.remove("dragover");
+});
+uploadZone.addEventListener("drop", function(e) {
+  e.preventDefault();
+  uploadZone.classList.remove("dragover");
+  if (e.dataTransfer.files.length > 0) {
+    setSelectedFile(e.dataTransfer.files[0]);
+  }
+});
+
+function handleFileSelect(event) {
+  if (event.target.files.length > 0) {
+    setSelectedFile(event.target.files[0]);
+  }
+}
+
+function setSelectedFile(file) {
+  var validExt = /\.(csv|xlsx|xls)$/i;
+  if (!validExt.test(file.name)) {
+    showPortfolioError("Unsupported file type. Please upload a .csv, .xlsx, or .xls file.");
+    return;
+  }
+  selectedFile = file;
+  document.getElementById("uploadText").innerHTML = "<strong>✅ File selected</strong>";
+  document.getElementById("uploadFilename").textContent = file.name + " (" + (file.size / 1024).toFixed(1) + " KB)";
+  document.getElementById("uploadFilename").style.display = "block";
+  document.getElementById("portfolioRunBtn").disabled = false;
+  hidePortfolioError();
+}
+
+async function runPortfolioAnalysis() {
+  if (!selectedFile) {
+    showPortfolioError("Please select a holdings file first.");
+    return;
+  }
+
+  var period = document.getElementById("portfolioPeriod").value;
+  var includeMacro = document.getElementById("portfolioMacroToggle").checked;
+
+  setPortfolioRunning(true);
+  hidePortfolioError();
+  document.getElementById("portfolioEmptyState").style.display = "none";
+  document.getElementById("portfolioProgressWrap").style.display = "block";
+
+  var formData = new FormData();
+  formData.append("file", selectedFile);
+  formData.append("period", period);
+  formData.append("include_macro", includeMacro);
+
+  try {
+    var res = await fetch("/portfolio/analyze", { method: "POST", body: formData });
+
+    if (!res.ok) {
+      var err = await res.json().catch(function() { return { detail: res.statusText }; });
+      throw new Error(err.detail || "Server error " + res.status);
+    }
+
+    var data = await res.json();
+    renderPortfolioResults(data);
+
+  } catch (err) {
+    showPortfolioError("Portfolio analysis failed: " + err.message);
+  } finally {
+    setPortfolioRunning(false);
+    document.getElementById("portfolioProgressWrap").style.display = "none";
+  }
+}
+
+function setPortfolioRunning(on) {
+  var btn = document.getElementById("portfolioRunBtn");
+  btn.disabled = on || !selectedFile;
+  btn.style.opacity = on ? "0.7" : "1";
+  document.getElementById("portfolioRunBtnText").textContent = on ? "⏳ Scoring all holdings…" : "▶ Analyze Portfolio";
+}
+
+function showPortfolioError(msg) {
+  var el = document.getElementById("portfolioErrorMsg");
+  el.textContent = "❌ " + msg;
+  el.style.display = "block";
+}
+
+function hidePortfolioError() {
+  document.getElementById("portfolioErrorMsg").style.display = "none";
+}
+
+function renderPortfolioResults(data) {
+  document.getElementById("portfolioEmptyState").style.display = "none";
+  document.getElementById("portfolioHeroBar").style.display = "flex";
+  document.getElementById("portfolioMain").style.display = "grid";
+
+  // ── Hero stats ────────────────────────────────────────────────────────────
+  document.getElementById("pf-invested").textContent = "Invested: ₹" + Number(data.total_invested).toLocaleString("en-IN", {maximumFractionDigits:2});
+  document.getElementById("pf-current").textContent  = "Current: ₹" + Number(data.total_current_value).toLocaleString("en-IN", {maximumFractionDigits:2});
+  var pnlColor = data.total_pnl >= 0 ? "#0E9F6E" : "#fca5a5";
+  document.getElementById("pf-pnl").innerHTML = "<span style='color:" + pnlColor + "'>P&amp;L: " +
+    (data.total_pnl >= 0 ? "+" : "") + "₹" + Number(data.total_pnl).toLocaleString("en-IN", {maximumFractionDigits:2}) +
+    " (" + (data.total_pnl_pct >= 0 ? "+" : "") + data.total_pnl_pct + "%)</span>";
+
+  var dlBtn = document.getElementById("portfolioDownloadBtn");
+  if (data.report_url) {
+    // Same extension-matching fix as the single-stock download button —
+    // see that comment for why hardcoding ".pdf" is wrong when WeasyPrint
+    // has fallen back to writing plain HTML.
+    var pfExt = data.report_url.split(".").pop();
+    dlBtn.href = data.report_url;
+    dlBtn.download = "portfolio_report." + pfExt;
+    dlBtn.textContent = pfExt === "pdf" ? "⬇ Download Portfolio PDF" : "⬇ Download Portfolio Report (HTML — PDF unavailable)";
+    dlBtn.style.display = "inline-flex";
+  }
+
+  // ── Badge row ─────────────────────────────────────────────────────────────
+  document.getElementById("pfBadgeRow").innerHTML =
+    "<span class='pf-badge pf-strongbuy'>" + data.strong_buy_count + " Strong Buy</span>" +
+    "<span class='pf-badge pf-buy'>" + data.buy_count + " Buy</span>" +
+    "<span class='pf-badge pf-hold'>" + data.hold_count + " Hold</span>" +
+    "<span class='pf-badge pf-sell'>" + data.sell_count + " Sell</span>" +
+    "<span class='pf-badge pf-strongsell'>" + data.strong_sell_count + " Strong Sell</span>" +
+    (data.veto_count > 0 ? "<span class='pf-badge pf-veto'>⚠ " + data.veto_count + " Veto Triggered</span>" : "");
+
+  // ── Holdings table ────────────────────────────────────────────────────────
+  var recClass = {
+    "STRONG BUY": "rec-strongbuy", "BUY": "rec-buy", "HOLD": "rec-hold",
+    "SELL": "rec-sell", "STRONG SELL": "rec-strongsell", "ERROR": "rec-error"
+  };
+
+  var rows = data.holdings.map(function(h) {
+    var pnlCls = (h.pnl || 0) >= 0 ? "pos" : "neg";
+    var pnlDisp = h.pnl != null
+      ? (h.pnl >= 0 ? "+" : "") + "₹" + Number(h.pnl).toLocaleString("en-IN", {maximumFractionDigits:2}) +
+        "<br/><span style='font-size:0.75rem'>(" + (h.pnl_pct >= 0 ? "+" : "") + h.pnl_pct + "%)</span>"
+      : "N/A";
+    var veto = h.veto_triggered ? "<br/><span class='veto-tag'>⚠ " + h.veto_reason + "</span>" : "";
+    var risks = (h.key_risks || []).slice(0, 2).map(function(r) { return "<li>" + r + "</li>"; }).join("");
+
+    return "<tr>" +
+      "<td><b>" + h.raw_instrument + "</b><br/><span class='muted'>" + h.company_name + "</span></td>" +
+      "<td>" + h.qty + "</td>" +
+      "<td>₹" + Number(h.avg_cost).toLocaleString("en-IN", {maximumFractionDigits:2}) + "</td>" +
+      "<td>" + (h.current_price != null ? "₹" + Number(h.current_price).toLocaleString("en-IN", {maximumFractionDigits:2}) : "N/A") + "</td>" +
+      "<td class='" + pnlCls + "'>" + pnlDisp + "</td>" +
+      "<td><b>" + Math.round(h.total_score) + "</b>/100<br/><span class='muted'>F:" + Math.round(h.fundamental_score) +
+        " T:" + Math.round(h.technical_score) + " S:" + Math.round(h.sentiment_score) + "</span></td>" +
+      "<td><span class='pf-pill " + (recClass[h.recommendation] || "rec-hold") + "'>" + h.recommendation + "</span>" + veto + "</td>" +
+      "<td><b>" + h.action + "</b><br/><span class='muted'>" + h.action_reason + "</span></td>" +
+      "<td><ul class='pf-risk-list'>" + risks + "</ul></td>" +
+      "</tr>";
+  }).join("");
+
+  document.getElementById("pfTableBody").innerHTML = rows;
+
+  document.getElementById("portfolioHeroBar").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ── Auto-load cached/demo data for the server-provided ticker (if any) ──────
+window.addEventListener("DOMContentLoaded", function() {
+  var prefilled = "{{ ticker if ticker else '' }}";
+  if (prefilled) {
+    fetch("/dashboard/data?ticker=" + encodeURIComponent(prefilled))
+      .then(function(r) { return r.json(); })
+      .then(function(data) { renderDashboard(data, null); })
+      .catch(function(err) { console.error("Initial load failed:", err); });
+  }
+});
+
+// ── Main runner ──────────────────────────────────────────────────────────────
+async function runAnalysis() {
+  const ticker = document.getElementById("tickerInput").value.trim().toUpperCase();
+  if (!ticker) { showError("Please enter a stock ticker (e.g. RELIANCE, TCS, AAPL)"); return; }
+
+  const period        = document.getElementById("periodSelect").value;
+  const include_sec   = document.getElementById("secToggle").checked;
+  const include_macro = document.getElementById("macroToggle").checked;
+
+  setRunning(true);
+  hideError();
+  hideDashboard();
+  startProgress();
+
+  try {
+    const res = await fetch("/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ticker, period, include_sec, include_macro, anomaly_threshold: 2.5 })
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      throw new Error(err.detail || "Server error " + res.status);
+    }
+
+    const apiData = await res.json();
+    finishProgress();
+
+    const dashRes  = await fetch("/dashboard/data?ticker=" + encodeURIComponent(ticker));
+    const dashData = await dashRes.json();
+
+    renderDashboard(dashData, apiData);
+
+  } catch (err) {
+    stopProgress();
+    showError("Analysis failed: " + err.message);
+  } finally {
+    setRunning(false);
+  }
+}
+
+// ── Progress helpers ─────────────────────────────────────────────────────────
+let _ptimer = null;
+let _pstep  = 0;
+const STEPS    = ["step1","step2","step3","step4","step5","step6"];
+const DURATIONS = [8, 15, 20, 5, 10, 5];
+
+function startProgress() {
+  document.getElementById("progressWrap").style.display = "block";
+  document.getElementById("progressBar").style.width = "0%";
+  STEPS.forEach(id => {
+    const el = document.getElementById(id);
+    el.className = "step";
+    el.textContent = el.textContent.replace(/^[✅🔄⏳]\s*/, "⏳ ");
+  });
+  _pstep = 0;
+  advanceStep();
+}
+
+function advanceStep() {
+  if (_pstep >= STEPS.length) return;
+  const el = document.getElementById(STEPS[_pstep]);
+  el.className = "step active";
+  el.textContent = el.textContent.replace("⏳", "🔄");
+  document.getElementById("progressBar").style.width = Math.round(_pstep / STEPS.length * 85) + "%";
+  _ptimer = setTimeout(function() {
+    el.className = "step done";
+    el.textContent = el.textContent.replace("🔄", "✅");
+    _pstep++;
+    advanceStep();
+  }, DURATIONS[_pstep] * 1000);
+}
+
+function finishProgress() {
+  clearTimeout(_ptimer);
+  STEPS.forEach(id => {
+    const el = document.getElementById(id);
+    el.className = "step done";
+    el.textContent = el.textContent.replace(/^[⏳🔄]\s*/, "✅ ");
+  });
+  document.getElementById("progressBar").style.width = "100%";
+  setTimeout(function() {
+    document.getElementById("progressWrap").style.display = "none";
+  }, 1200);
+}
+
+function stopProgress() {
+  clearTimeout(_ptimer);
+  document.getElementById("progressWrap").style.display = "none";
+}
+
+// ── UI state helpers ─────────────────────────────────────────────────────────
+function setRunning(on) {
+  const btn = document.getElementById("runBtn");
+  btn.disabled = on;
+  btn.style.opacity = on ? "0.7" : "1";
+  document.getElementById("runBtnText").textContent = on ? "⏳ Running pipeline…" : "▶ Run Analysis";
+}
+
+function showError(msg) {
+  const el = document.getElementById("errorMsg");
+  el.textContent = "❌ " + msg;
+  el.style.display = "block";
+}
+
+function hideError() {
+  document.getElementById("errorMsg").style.display = "none";
+}
+
+function hideDashboard() {
+  document.getElementById("dashMain").style.display    = "none";
+  document.getElementById("heroBar").style.display     = "none";
+  document.getElementById("emptyState").style.display  = "none";
+  document.getElementById("scorecardPanel").style.display = "none";
+}
+
+// ── Currency helpers ─────────────────────────────────────────────────────────
+function isIndianTicker(ticker, fundamentals) {
+  if (!ticker) return false;
+  if (ticker.endsWith(".NS") || ticker.endsWith(".BO")) return true;
+  if (!ticker.includes(".") && fundamentals && fundamentals.market_cap_cr != null) return true;
+  return false;
+}
+
+function fmtPrice(val, sym) {
+  if (val == null) return "N/A";
+  return sym + Number(val).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+}
+
+function fmtNum(val) {
+  if (val == null) return "N/A";
+  return Number(val).toLocaleString("en-IN");
+}
+
+function fmtPct(val) {
+  if (val == null) return "N/A";
+  return val + "%";
+}
+
+// ── Main render ──────────────────────────────────────────────────────────────
+function renderDashboard(d, apiResp) {
+  document.getElementById("emptyState").style.display  = "none";
+  document.getElementById("dashMain").style.display    = "grid";
+  document.getElementById("dashMain").dataset.loaded   = "true";
+  document.getElementById("heroBar").style.display     = "flex";
+
+  const f   = d.fundamentals || {};
+  const sym = isIndianTicker(d.ticker, f) ? "₹" : "$";
+
+  // ── Hero bar ────────────────────────────────────────────────────────────────
+  document.getElementById("hero-ticker").textContent = d.ticker || "";
+  document.getElementById("hero-price").textContent  = f.current_price ? fmtPrice(f.current_price, sym) : "";
+  document.getElementById("hero-cap").textContent    = f.market_cap_cr
+    ? "Mkt Cap: ₹" + Number(f.market_cap_cr).toLocaleString("en-IN") + " Cr"
+    : (f.market_cap_b ? "Mkt Cap: $" + f.market_cap_b + "B" : "");
+  document.getElementById("hero-pe").textContent     = f.pe_ratio ? "P/E: " + f.pe_ratio.toFixed(1) + "x" : "";
+  document.getElementById("hero-sent").textContent   = d.sentiment_summary || "";
+  document.getElementById("hero-generated").textContent = d.generated_at
+    ? "Generated: " + d.generated_at.replace("T", " ").slice(0, 19) + " UTC" : "";
+
+  // ── Download button ─────────────────────────────────────────────────────────
+  // The suggested save-as filename must match the extension of whatever
+  // file report_url actually points to. WeasyPrint can silently fall back
+  // to writing an .html file instead of a .pdf on machines missing its
+  // native GTK/Pango libraries (common on Windows) — hardcoding ".pdf"
+  // here would tell the browser to save real HTML content under a .pdf
+  // name, which then fails to open as a PDF.
+  const dlBtn = document.getElementById("downloadBtn");
+  if (apiResp && apiResp.report_url) {
+    const ext = apiResp.report_url.split(".").pop();
+    dlBtn.href = apiResp.report_url;
+    dlBtn.download = (d.ticker || "report") + "_report." + ext;
+    dlBtn.textContent = ext === "pdf" ? "⬇ Download PDF Report" : "⬇ Download Report (HTML — PDF unavailable)";
+    dlBtn.style.display = "inline-flex";
+  } else {
+    dlBtn.style.display = "none";
+  }
+
+  // ── Panel 1: Price chart ────────────────────────────────────────────────────
+  if (priceChartInst) { priceChartInst.destroy(); priceChartInst = null; }
+  priceChartInst = new Chart(document.getElementById("priceChart"), {
+    type: "line",
+    data: {
+      labels: d.price_labels || [],
+      datasets: [{
+        label: (d.ticker || "") + " Close",
+        data: d.prices || [],
+        borderColor: "#1A56DB",
+        backgroundColor: "rgba(26,86,219,0.07)",
+        borderWidth: 2.5,
+        fill: true,
+        tension: 0.35,
+        pointRadius: 2,
+        pointHoverRadius: 5,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: false },
+        tooltip: { mode: "index", intersect: false }
+      },
+      scales: {
+        x: { ticks: { maxTicksLimit: 10, maxRotation: 35 } },
+        y: { ticks: { callback: function(v) { return sym + v; } } }
+      }
+    }
+  });
+
+  // ── Panel 2: Sentiment stacked bar ─────────────────────────────────────────
+  if (sentChartInst) { sentChartInst.destroy(); sentChartInst = null; }
+  sentChartInst = new Chart(document.getElementById("sentChart"), {
+    type: "bar",
+    data: {
+      labels: d.sentiment_weeks || d.price_labels || [],
+      datasets: [
+        { label: "Positive", data: d.sentiment_pos || [], backgroundColor: "#0E9F6E", stack: "s" },
+        { label: "Neutral",  data: d.sentiment_neu || [], backgroundColor: "#9CA3AF", stack: "s" },
+        { label: "Negative", data: d.sentiment_neg || [], backgroundColor: "#DC2626", stack: "s" },
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: { x: { stacked: true }, y: { stacked: true } },
+      plugins: { legend: { position: "top" } }
+    }
+  });
+
+  // ── Panel 3: Anomaly table ──────────────────────────────────────────────────
+  var tbody = document.getElementById("anomalyBody");
+  tbody.innerHTML = "";
+  document.getElementById("anomalyEmpty").style.display = "none";
+
+  if (!d.anomalies || d.anomalies.length === 0) {
+    document.getElementById("anomalyEmpty").style.display = "block";
+  } else {
+    d.anomalies.forEach(function(a) {
+      var sev = a.zscore > 3.5 ? "high" : (a.zscore > 2.8 ? "medium" : "low");
+      var tr  = document.createElement("tr");
+      tr.className = "anomaly-" + sev;
+      var valDisp = typeof a.value === "number" ? a.value.toLocaleString("en-IN") : (a.value || "");
+      tr.innerHTML = "<td>" + a.date + "</td><td>" + a.type + "</td><td>" + a.zscore + "</td><td>" + valDisp + "</td>";
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ── Panel 4: Fundamentals horizontal bar ───────────────────────────────────
+  if (fundChartInst) { fundChartInst.destroy(); fundChartInst = null; }
+  fundChartInst = new Chart(document.getElementById("fundChart"), {
+    type: "bar",
+    data: {
+      labels: ["P/E Ratio", "EPS", "Beta", "Div Yield (%)"],
+      datasets: [{
+        label: "Value",
+        data: [
+          f.pe_ratio  || 0,
+          f.eps       || 0,
+          f.beta      || 0,
+          f.div_yield ? parseFloat((f.div_yield * 100).toFixed(2)) : 0,
+        ],
+        backgroundColor: ["#1A56DB", "#0E9F6E", "#D97706", "#7C3AED"],
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true } }
+    }
+  });
+
+  // ── Panel 5: Analyst note ───────────────────────────────────────────────────
+  var n = d.analyst_note || {};
+  document.getElementById("analystNote").innerHTML =
+    "<div class='note bull'><b>🐂 Bull Case</b><p>" + (n.bull || "No data") + "</p></div>" +
+    "<div class='note bear'><b>🐻 Bear Case</b><p>" + (n.bear || "No data") + "</p></div>" +
+    "<div class='note risks'><b>⚠️ Key Risks</b><p>" + (n.risks || "No data") + "</p></div>" +
+    "<div class='note rec'><b>✅ Recommendation</b><p>" + (n.recommendation || "No data") + "</p></div>";
+
+  // ── Panel 6: Indian Macro + SEC ─────────────────────────────────────────────
+  var m = d.macro || {};
+  var s = d.sec_summary || {};
+
+  var phaseColors = { "bull": "#0E9F6E", "neutral": "#D97706", "correction": "#ef4444", "crash": "#DC2626" };
+  var phaseColor  = phaseColors[m.market_phase] || "#6b7280";
+  var phaseBadge  = m.market_phase
+    ? "<span style='background:" + phaseColor + ";color:white;padding:2px 10px;border-radius:12px;font-size:0.75rem;font-weight:700;text-transform:uppercase;margin-left:8px'>" + m.market_phase + "</span>"
+    : "";
+
+  var niftyChg = m.nifty50_1y_chg_pct != null
+    ? "<div style='font-size:0.7rem;margin-top:2px;color:" + (m.nifty50_1y_chg_pct >= 0 ? "#0E9F6E" : "#DC2626") + ";font-weight:700'>" +
+      (m.nifty50_1y_chg_pct >= 0 ? "▲ " : "▼ ") + Math.abs(m.nifty50_1y_chg_pct) + "% (1Y)</div>"
+    : "";
+
+  var vixVal = m.india_vix != null
+    ? m.india_vix + " " + (m.india_vix > 20 ? "🔴 High" : m.india_vix > 14 ? "🟡 Moderate" : "🟢 Calm")
+    : "N/A";
+
+  document.getElementById("macroSec").innerHTML =
+    "<div class='macro-block'>" +
+      "<h3>Indian Market Indicators" + phaseBadge + "</h3>" +
+      "<div class='kv-grid'>" +
+        "<div class='kv'><span>Nifty 50</span><strong>" + fmtNum(m.nifty50) + "</strong>" + niftyChg + "</div>" +
+        "<div class='kv'><span>Sensex</span><strong>" + fmtNum(m.sensex) + "</strong></div>" +
+        "<div class='kv'><span>Bank Nifty</span><strong>" + fmtNum(m.banknifty) + "</strong></div>" +
+        "<div class='kv'><span>India VIX</span><strong>" + vixVal + "</strong></div>" +
+        "<div class='kv'><span>USD / INR</span><strong>" + (m.usd_inr != null ? "₹" + m.usd_inr : "N/A") + "</strong></div>" +
+        "<div class='kv'><span>Gold (10g)</span><strong>" + (m.gold_inr != null ? "₹" + Number(m.gold_inr).toLocaleString("en-IN") : "N/A") + "</strong></div>" +
+        "<div class='kv'><span>RBI Repo Rate</span><strong>" + fmtPct(m.rbi_repo_rate) + "</strong></div>" +
+        "<div class='kv'><span>India GDP Growth</span><strong>" + fmtPct(m.india_gdp_growth) + "</strong></div>" +
+        "<div class='kv'><span>India CPI</span><strong>" + fmtPct(m.india_cpi_inflation) + "</strong></div>" +
+      "</div>" +
+      "<div class='macro-stock-row'>" +
+        "<div class='kv'><span>52W High</span><strong>" + fmtPrice(f["52w_high"], sym) + "</strong></div>" +
+        "<div class='kv'><span>52W Low</span><strong>" + fmtPrice(f["52w_low"], sym) + "</strong></div>" +
+        "<div class='kv'><span>Analyst Target</span><strong>" + fmtPrice(f.analyst_target, sym) + "</strong></div>" +
+        "<div class='kv'><span>Consensus</span><strong style='text-transform:uppercase'>" + (f.recommendation || "N/A") + "</strong></div>" +
+      "</div>" +
+    "</div>" +
+    "<div class='sec-block'>" +
+      "<h3>Annual Report / Filing Summary (RAG)</h3>" +
+      "<div class='sec-row'><b>Revenue Trend:</b> <span>" + (s.revenue || "Enable Annual Report RAG toggle and re-run") + "</span></div>" +
+      "<div class='sec-row'><b>Key Risks:</b> <span>" + (s.risks || "Enable Annual Report RAG toggle and re-run") + "</span></div>" +
+      "<div class='sec-row'><b>Mgmt Outlook:</b> <span>" + (s.outlook || "Enable Annual Report RAG toggle and re-run") + "</span></div>" +
+    "</div>";
+
+  // ── Panel 7: 100-Point Scorecard ────────────────────────────────────────────
+  var sc = d.scorecard || {};
+  if (sc && sc.recommendation) {
+    document.getElementById("scorecardPanel").style.display = "block";
+
+    var recColors = {
+      "STRONG BUY": "#0E9F6E", "BUY": "#1A56DB",
+      "HOLD": "#D97706", "SELL": "#ef4444",
+      "STRONG SELL": "#DC2626", "INSUFFICIENT DATA": "#6b7280"
+    };
+    var recColor = recColors[sc.recommendation] || "#6b7280";
+
+    var fPct = Math.round((sc.fundamental_score || 0) / 50 * 100);
+    var tPct = Math.round((sc.technical_score   || 0) / 30 * 100);
+    var sPct = Math.round((sc.sentiment_score   || 0) / 20 * 100);
+
+    var vetoBadge = sc.veto_triggered
+      ? "<span class='badge badge-red'>⚠ VETO " + sc.veto_rule + ": " + sc.veto_reason + "</span>"
+      : "<span class='badge badge-green'>✅ VETO PASS</span>";
+
+    var entryHtml = sc.entry_eligible
+      ? "<div class='entry-block entry-ok'>✅ ALL ENTRY CONDITIONS MET — 20-30% Return Target</div>"
+      : (function() {
+          var blockerItems = (sc.entry_blockers || []).map(function(b) { return "<li>" + b + "</li>"; }).join("");
+          return "<div class='entry-block entry-fail'>❌ ENTRY BLOCKED<ul>" + blockerItems + "</ul></div>";
+        })();
+
+    var paramsHtml = (sc.parameters || []).map(function(p) {
+      var ratio = p.max_points > 0 ? p.points / p.max_points : 0;
+      var cls   = ratio >= 0.7 ? "param-high" : (ratio >= 0.4 ? "param-mid" : "param-low");
+      return "<tr class='" + cls + "'>" +
+        "<td><b>" + p.code + "</b></td>" +
+        "<td>" + p.name + "</td>" +
+        "<td>" + p.value + "</td>" +
+        "<td><b>" + p.points + "/" + p.max_points + "</b></td>" +
+        "<td>" + (p.note || "") + "</td>" +
+        "</tr>";
+    }).join("");
+
+    // The same 4 numbers (current price, -8%, +20%, +35%) are computed
+    // for every recommendation, but the LABELS need to match what the
+    // recommendation actually means — "Entry Price" + "book 30% profit"
+    // only makes sense on a BUY. Showing that on a SELL card reads as
+    // the opposite of what the scorecard is telling you, so this
+    // branches by recommendation instead of always using buy-side text.
+    var isBuySide = sc.recommendation === "STRONG BUY" || sc.recommendation === "BUY";
+    var isSellSide = sc.recommendation === "SELL" || sc.recommendation === "STRONG SELL";
+
+    var targetsHtml = "";
+    if (sc.entry_price && isBuySide) {
+      targetsHtml =
+        "<div class='targets-grid'>" +
+          "<div class='target-card tc-entry'><span>Entry Price</span><strong>₹" + Number(sc.entry_price).toLocaleString("en-IN", {maximumFractionDigits:2}) + "</strong></div>" +
+          "<div class='target-card tc-stop'><span>Stop Loss (−8%)</span><strong>₹" + Number(sc.stop_loss).toLocaleString("en-IN", {maximumFractionDigits:2}) + "</strong></div>" +
+          "<div class='target-card tc-t1'><span>Target 1 (+20%) → Book 30%</span><strong>₹" + Number(sc.target_1).toLocaleString("en-IN", {maximumFractionDigits:2}) + "</strong></div>" +
+          "<div class='target-card tc-t2'><span>Target 2 (+35%) → Book 30%</span><strong>₹" + Number(sc.target_2).toLocaleString("en-IN", {maximumFractionDigits:2}) + "</strong></div>" +
+          "<div class='target-card tc-t3'><span>Target 3</span><strong>Trailing 10% stop on remaining 40%</strong></div>" +
+        "</div>";
+    } else if (sc.entry_price && isSellSide) {
+      targetsHtml =
+        "<div class='targets-grid'>" +
+          "<div class='target-card tc-entry'><span>Current Price</span><strong>₹" + Number(sc.entry_price).toLocaleString("en-IN", {maximumFractionDigits:2}) + "</strong></div>" +
+          "<div class='target-card tc-stop'><span>Protective Stop (if holding)</span><strong>₹" + Number(sc.stop_loss).toLocaleString("en-IN", {maximumFractionDigits:2}) + "</strong></div>" +
+        "</div>" +
+        "<div class='sell-side-note'>⚠ Score does not support a fresh entry — profit targets aren't shown because this is a SELL/REDUCE call, not a buy setup.</div>";
+    } else if (sc.entry_price) {  // HOLD or INSUFFICIENT DATA
+      targetsHtml =
+        "<div class='targets-grid'>" +
+          "<div class='target-card tc-entry'><span>Current Price</span><strong>₹" + Number(sc.entry_price).toLocaleString("en-IN", {maximumFractionDigits:2}) + "</strong></div>" +
+          "<div class='target-card tc-stop'><span>Protective Stop (if holding)</span><strong>₹" + Number(sc.stop_loss).toLocaleString("en-IN", {maximumFractionDigits:2}) + "</strong></div>" +
+          "<div class='target-card tc-t1'><span>If holding — Target 1 (+20%)</span><strong>₹" + Number(sc.target_1).toLocaleString("en-IN", {maximumFractionDigits:2}) + "</strong></div>" +
+          "<div class='target-card tc-t2'><span>If holding — Target 2 (+35%)</span><strong>₹" + Number(sc.target_2).toLocaleString("en-IN", {maximumFractionDigits:2}) + "</strong></div>" +
+        "</div>";
+    }
+
+    document.getElementById("scorecardContent").innerHTML =
+      "<div class='sc-header'>" +
+        "<div class='sc-rec' style='background:" + recColor + "'>" + sc.recommendation + "</div>" +
+        "<div class='sc-scores'>" +
+          "<div class='sc-score-block'><div class='sc-score-num'>" + Math.round(sc.total_score || 0) + "<span>/100</span></div><div class='sc-score-label'>Total Score</div></div>" +
+          "<div class='sc-score-sep'></div>" +
+          "<div class='sc-score-block'><div class='sc-score-num'>" + Math.round(sc.fundamental_score || 0) + "<span>/50</span></div><div class='sc-score-label'>Fundamental</div></div>" +
+          "<div class='sc-score-block'><div class='sc-score-num'>" + Math.round(sc.technical_score || 0) + "<span>/30</span></div><div class='sc-score-label'>Technical</div></div>" +
+          "<div class='sc-score-block'><div class='sc-score-num'>" + Math.round(sc.sentiment_score || 0) + "<span>/20</span></div><div class='sc-score-label'>Sentiment</div></div>" +
+        "</div>" +
+        "<div>" + vetoBadge + "</div>" +
+      "</div>" +
+
+      "<div class='sc-progress-bars'>" +
+        "<div class='sc-bar-row'><span>Fundamental</span><div class='sc-bar-track'><div class='sc-bar-fill' style='width:" + fPct + "%;background:#1A56DB'></div></div><span>" + Math.round(sc.fundamental_score || 0) + "/50</span></div>" +
+        "<div class='sc-bar-row'><span>Technical</span><div class='sc-bar-track'><div class='sc-bar-fill' style='width:" + tPct + "%;background:#0E9F6E'></div></div><span>" + Math.round(sc.technical_score || 0) + "/30</span></div>" +
+        "<div class='sc-bar-row'><span>Sentiment &amp; Macro</span><div class='sc-bar-track'><div class='sc-bar-fill' style='width:" + sPct + "%;background:#D97706'></div></div><span>" + Math.round(sc.sentiment_score || 0) + "/20</span></div>" +
+      "</div>" +
+
+      targetsHtml +
+      entryHtml +
+
+      "<h3 style='margin:1.2rem 0 0.6rem;font-size:0.82rem;text-transform:uppercase;letter-spacing:.06em;color:#6b7280'>Parameter Breakdown (12 Parameters)</h3>" +
+      "<div class='table-wrap'>" +
+        "<table class='param-table'>" +
+          "<thead><tr><th>Code</th><th>Parameter</th><th>Value</th><th>Score</th><th>Notes</th></tr></thead>" +
+          "<tbody>" + paramsHtml + "</tbody>" +
+        "</table>" +
+      "</div>" +
+
+      "<div class='sc-next-review'>📅 Next Review: " + (sc.next_review || "Next quarterly earnings") + "</div>";
+  }
+
+  // Scroll to results
+  document.getElementById("heroBar").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+</script>
+</body>
+</html>
