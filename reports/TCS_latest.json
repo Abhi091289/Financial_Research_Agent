@@ -1,6 +1,6 @@
 {
   "ticker": "TCS",
-  "generated_at": "2026-07-16T09:15:03.618458+00:00",
+  "generated_at": "2026-07-16T12:09:21.829638+00:00",
   "price_labels": [
     "2026-04-16",
     "2026-04-22",
@@ -43,7 +43,7 @@
     1,
     0,
     0,
-    2,
+    1,
     0,
     1,
     15,
@@ -53,11 +53,11 @@
     1,
     1,
     0,
-    2,
+    1,
     1,
     4,
     11,
-    12
+    14
   ],
   "sentiment_neg": [
     0,
@@ -65,8 +65,8 @@
     2,
     0,
     2,
-    3,
-    9,
+    2,
+    10,
     7
   ],
   "sentiment_weeks": [
@@ -103,27 +103,27 @@
     "company_name": "Tata Consultancy Services Limited",
     "sector": "Technology",
     "is_financial_sector": false,
-    "current_price": 2212.9,
-    "market_cap": 8006465486848,
-    "market_cap_cr": 800647.0,
-    "market_cap_b": 8006.47,
+    "current_price": 2201.0,
+    "market_cap": 7963410432000,
+    "market_cap_cr": 796341.0,
+    "market_cap_b": 7963.41,
     "revenue_growth_yoy": 0.139,
-    "eps_growth_yoy": 0.18544244683183508,
+    "eps_growth_yoy": 0.177952723311547,
     "de_ratio": 0.103,
     "roe_ttm": 0.47743,
     "roce_ttm": 0.24479,
-    "pe_ratio": 16.172623,
+    "pe_ratio": 15.984024,
     "peer_avg_pe": 28.0,
     "peg_ratio": 2.85,
     "price_to_sales": null,
     "52w_high": 3350.0,
     "52w_low": 1976.8,
     "beta": 0.241,
-    "div_yield": 2.95,
+    "div_yield": 2.97,
     "analyst_target": 2481.0476,
     "recommendation": "buy",
-    "eps": 136.83,
-    "price_runup_3m_pct": -5.9,
+    "eps": 137.7,
+    "price_runup_3m_pct": -6.4,
     "promoter_pledge_pct": null,
     "promoter_action": "holding",
     "consecutive_loss_quarters": 0,
@@ -136,33 +136,33 @@
     "data_age_days": 0
   },
   "technicals": {
-    "current_price": 2212.9,
-    "dma_200": 2242.19,
-    "pct_from_200dma": -1.31,
-    "rsi_14": 62.39,
+    "current_price": 2201.0,
+    "dma_200": 2242.01,
+    "pct_from_200dma": -1.83,
+    "rsi_14": 61.52,
     "macd_signal_state": "bullish_confirmed",
     "macd_histogram_expanding": true,
     "macd_bearish_crossover": false,
-    "volume_vs_20d_avg_pct": 79.1,
+    "volume_vs_20d_avg_pct": 92.2,
     "price_direction": "up"
   },
   "analyst_note": {
-    "bull": "**BULL CASE**: Tata Consultancy Services Limited (TCS) presents a compelling buy opportunity, driven by its strong fundamental score of 40/50, underpinned by impressive EPS growth of 18.5% and a debt-",
-    "bear": "**BULL CASE**: Tata Consultancy Services Limited (TCS) presents a compelling buy opportunity, driven by its strong fundamental score of 40/50, underpinned by impressive EPS growth of 18.5% and a debt-",
+    "bull": "**BULL CASE**: Tata Consultancy Services Limited (TCS) is poised for growth, driven by the Indian IT sector's tailwinds and a strong fundamental score of 40/50. With a debt-to-equity ratio of 0.10x an",
+    "bear": "**BULL CASE**: Tata Consultancy Services Limited (TCS) is poised for growth, driven by the Indian IT sector's tailwinds and a strong fundamental score of 40/50. With a debt-to-equity ratio of 0.10x an",
     "risks": "No major red flags identified \u2014 standard market and sector risks apply\nRegulatory/policy changes impacting the sector\nGlobal macro headwinds \u2014 USD strength, FII outflows, crude oil price spike",
     "recommendation": "BUY | Score: 67/100"
   },
-  "sentiment_summary": "Neutral (avg: 0.5, 43% positive, 24% negative)",
+  "sentiment_summary": "Neutral (avg: 0.5, 42% positive, 24% negative)",
   "sec_summary": {},
   "macro": {
-    "nifty50": 24090.7,
-    "nifty50_1y_chg_pct": -4.45,
-    "nifty50_from_peak_pct": -8.5,
-    "banknifty": 57526.1,
-    "sensex": 77284.19,
-    "india_vix": 12.94,
+    "nifty50": 24072.75,
+    "nifty50_1y_chg_pct": -4.52,
+    "nifty50_from_peak_pct": -8.57,
+    "banknifty": 57582.25,
+    "sensex": 77186.87,
+    "india_vix": 12.88,
     "usd_inr": 96.33,
-    "gold_inr": 125178.0,
+    "gold_inr": 125277.0,
     "rbi_repo_rate": 6.5,
     "india_gdp_growth": 6.5,
     "india_cpi_inflation": 4.2,
@@ -189,7 +189,7 @@
       {
         "code": "F2",
         "name": "EPS Growth (YoY)",
-        "value": "18.5%",
+        "value": "17.8%",
         "points": 6,
         "max_points": 10,
         "note": ""
@@ -213,7 +213,7 @@
       {
         "code": "F5",
         "name": "Valuation vs Peers (peer avg 28.0x)",
-        "value": "P/E: 16.2x (+42% vs peers)",
+        "value": "P/E: 16.0x (+43% vs peers)",
         "points": 10,
         "max_points": 10,
         "note": ""
@@ -221,7 +221,7 @@
       {
         "code": "T1",
         "name": "Price vs 200-Day Moving Average",
-        "value": "-1.3% vs 200DMA (200DMA: Rs.2242.19)",
+        "value": "-1.8% vs 200DMA (200DMA: Rs.2242.01)",
         "points": 3,
         "max_points": 10,
         "note": ""
@@ -229,7 +229,7 @@
       {
         "code": "T2",
         "name": "RSI (14-Day)",
-        "value": "62.4",
+        "value": "61.5",
         "points": 7,
         "max_points": 10,
         "note": ""
@@ -245,7 +245,7 @@
       {
         "code": "T4",
         "name": "Volume Pattern",
-        "value": "Price rising + volume 79% of 20d avg \u2014 weak, possibly false breakout",
+        "value": "Price rising + volume 92% of 20d avg \u2014 weak, possibly false breakout",
         "points": 2,
         "max_points": 5,
         "note": ""
@@ -276,15 +276,15 @@
       }
     ],
     "recommendation": "BUY",
-    "entry_price": 2212.9,
-    "stop_loss": 2035.87,
-    "target_1": 2655.48,
-    "target_2": 2987.42,
+    "entry_price": 2201.0,
+    "stop_loss": 2024.92,
+    "target_1": 2641.2,
+    "target_2": 2971.35,
     "entry_eligible": false,
     "entry_blockers": [
-      "EPS growth 18.5% below 20% YoY (mandatory, no exceptions)",
+      "EPS growth 17.8% below 20% YoY (mandatory, no exceptions)",
       "PEG ratio 2.85 at or above 1.5",
-      "1.3% below 200 DMA \u2014 must be trading above it"
+      "1.8% below 200 DMA \u2014 must be trading above it"
     ],
     "key_risks": [
       "No major red flags identified \u2014 standard market and sector risks apply",

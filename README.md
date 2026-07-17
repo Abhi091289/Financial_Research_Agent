@@ -29,8 +29,8 @@ USER INPUT (ticker or portfolio CSV)
    ▼          ▼                  ▼
 Data Fetch  News Sentiment    SEC/Annual Report RAG
 (yfinance   (Google News RSS  (EDGAR/BSE filings
- + Nifty     + FinBERT NLP)    + FAISS + Gemini)
- + FRED)
+ + Nifty/    + FinBERT NLP)    + FAISS + Gemini)
+ VIX/INR)
    │          │                  │
    └──────────┴──────────────────┘
               │  AgentState merge
@@ -165,9 +165,8 @@ Type any NSE ticker (e.g. `RELIANCE`, `TCS`, `HDFCBANK`) and click **▶ Run Ana
 |-----|-----------|---------|
 | `GROQ_API_KEY` | https://console.groq.com | LLaMA 3.3 70B analyst note (~720ms) |
 | `GEMINI_API_KEY` | https://aistudio.google.com | SEC/Annual report RAG synthesis |
-| `FRED_API_KEY` | https://fred.stlouisfed.org/docs/api | Optional US macro data |
 
-> yfinance, Google News RSS, Nifty/VIX/USD-INR, and SEC EDGAR all work with **no API key**.
+> yfinance, Google News RSS, Nifty 50/Sensex/VIX/USD-INR (Indian macro), and SEC EDGAR all work with **no API key** — see agents/data_fetch.py, which fetches all Indian macro data directly from yfinance rather than a separate provider.
 
 ---
 
@@ -320,9 +319,6 @@ docker run -p 8000:8000 `
   -e GEMINI_API_KEY=AIza... `
   -v ${PWD}/reports:/app/reports `
   financial-research-agent
-
-# Or with docker-compose (includes MLflow sidecar)
-docker-compose up
 ```
 
 ---
@@ -380,7 +376,6 @@ financial-research-agent/
 ├── rag/faiss_*/                 # FAISS indexes (git-ignored, auto-rebuilt)
 │
 ├── Dockerfile
-├── docker-compose.yml
 ├── pyproject.toml               # Python 3.14, uv, all dependencies
 ├── .env.example                 # Copy to .env and fill in keys
 ├── .gitignore
@@ -403,18 +398,6 @@ financial-research-agent/
 | Testing | "50 tests — portfolio parser covers 8 edge cases including blank rows, alternate column names, XLSX format, and the financial-sector veto regression" |
 | Free stack | "Zero ongoing cost — yfinance, Google News, EDGAR, FinBERT, FAISS all free or local; only Groq and Gemini need API keys and both have generous free tiers" |
 
----
-
-## Changelog
-
-| Version | What changed |
-|---------|-------------|
-| v2.0 | Complete rewrite — LangGraph orchestration, FastAPI, Chart.js dashboard |
-| v2.1 | Indian market support — NSE/BSE auto-resolution, Nifty/VIX/USD-INR macro |
-| v2.2 | 100-point rulebook scoring engine (Sections 1–13), Panel 7 scorecard dashboard |
-| v2.3 | Fixed `load_dotenv()` missing bug — API keys now correctly loaded from `.env` |
-| v2.4 | Agent 8 — Portfolio Analyzer (CSV/XLSX upload, concurrent scoring, portfolio PDF) |
-| v2.4.1 | Fixed V1 veto false-positive for NBFCs/banks — now uses CAR per Section 1 Rule F3 |
 
 ---
 
