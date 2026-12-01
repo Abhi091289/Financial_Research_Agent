@@ -1,0 +1,13 @@
+.venv/
+.git/
+.pytest_cache/
+__pycache__/
+*.pyc
+output/
+tests/
+run.py
+*.md
+Dockerfile
+frontend/node_modules/
+frontend/dist/
+frontend/package-lock.json
